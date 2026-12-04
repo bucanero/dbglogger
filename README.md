@@ -174,8 +174,3 @@ while (web_multipart_next(req, &part) == 1)
 
 `include/web_port.h` holds the per-platform settings (threads, `poll` or
 `select`, worker threads, how folders are detected, the devices listed at `/`).
-
-The older API in `dbglogger.h` (`dbg_webserver_start()`, `dbg_webserver_stop()`
-and `dbg_simpleWebServerHandler()`) is gone. Moving an app to the new API is a
-rename (`dWebRequest_t` → `web_request_t`, `dbg_webserver_start()` →
-`web_server_start()`, and so on): see the list at the top of `dbglogger_web.h`.
