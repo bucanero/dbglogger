@@ -29,6 +29,8 @@
 #ifndef LIBDEBUGLOG_H
 #define LIBDEBUGLOG_H
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -94,11 +96,14 @@ char* dbg_base64_encode(const unsigned char *data, int data_len);
 // base64 data decoding method
 unsigned char * dbg_base64_decode(const char *src, size_t *out_len);
 
-// web server methods
+// web server methods: the older API of the server in dbglogger_web.h, kept
+// for existing apps. New code can use dbglogger_web.h (web_server_start(),
+// POST and uploads). A handler here gets GET and HEAD requests only.
 int dbg_webserver_start(int port, dWebReqHandler_t req, void* usr_data);
-void dbg_webserver_stop();
+void dbg_webserver_stop(void);
 
-// a simple http server handler that serves the system '/' root folder
+// a simple http server handler that serves the file system: the '/' root
+// folder, or the devices on PS2, PSP and Vita (see web_simple_handler())
 int dbg_simpleWebServerHandler(dWebRequest_t* req, dWebResponse_t* res, void* data);
 
 #ifdef __cplusplus

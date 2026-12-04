@@ -14,6 +14,6 @@ include $(PSPSDK)/lib/build.mak
 
 install: $(TARGET_LIB)
 	@echo Copying...
-	@cp -frv include/dbglogger.h $(PSPDEV)/psp/include
+	@cp -frv include/dbglogger.h include/dbglogger_web.h $(PSPDEV)/psp/include
 	@cp -frv $(TARGET_LIB) $(PSPDEV)/psp/lib/libdbglogger.a
 	@echo lib installed!
