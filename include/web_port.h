@@ -42,6 +42,11 @@
 // KOS sends up to the whole send buffer (64 KB by default) in one burst, and a
 // lost packet then waits for its 2 s retransmit timer: smaller bursts lose less
 #define WEB_CLIENT_SNDBUF    (8*1024)
+// KOS bind() fails while any socket still holds the port, and ignores
+// SO_REUSEADDR: a connection we closed keeps it 30 s (TIME_WAIT), longer with
+// unsent data. Keep the listening socket after a stop, so a restart on the same
+// port needs no bind().
+#define WEB_KEEP_LISTENER    1
 
 #elif defined(__PS2__)
 // ps2sdk: lwIP sockets through newlib's fd glue; no poll()
@@ -105,6 +110,10 @@ static const char* web_vita_devices[] = {
 #ifndef WEB_CLIENT_SNDBUF
 #  define WEB_CLIENT_SNDBUF  0
 #endif
+#endif
+
+#ifndef WEB_KEEP_LISTENER
+#define WEB_KEEP_LISTENER    0
 #endif
 
 // d_type when the platform has it, else stat()

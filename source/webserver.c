@@ -73,6 +73,7 @@ typedef struct {
 
 static struct {
 	int sockfd;
+	int sock_port;            // port sockfd listens on (kept after a stop with WEB_KEEP_LISTENER)
 	volatile int running;     // port number while running, 0 when stopped
 	web_handler_t handler;
 	void* usr_data;
@@ -1202,13 +1203,36 @@ static void* listener_thread(void* arg)
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
-int web_server_start(int port, web_handler_t handler, void* usr_data)
+static void listener_close(void)
 {
-	int yes = 1, ok;
+	if (srv.sockfd >= 0)
+		web_close(srv.sockfd);
+
+	srv.sockfd = -1;
+	srv.sock_port = 0;
+}
+
+// The server's not running: close the listening socket, or keep it for the
+// next start (WEB_KEEP_LISTENER). A kept socket still completes connections in
+// the meantime; the next server on that port serves them.
+static void listener_release(void)
+{
+	if (!WEB_KEEP_LISTENER)
+		listener_close();
+}
+
+static int listener_open(int port)
+{
+	int yes = 1;
 	struct sockaddr_in sa;
 
-	if (srv.running || port <= 0 || port > 0xFFFF)
-		return 0;
+	if (srv.sockfd >= 0 && srv.sock_port == port)
+	{
+		LOG("[web] reusing the socket on port %d", port);
+		return 1;
+	}
+
+	listener_close();
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sin_family = AF_INET;
@@ -1227,10 +1251,23 @@ int web_server_start(int port, web_handler_t handler, void* usr_data)
 	if (bind(srv.sockfd, (struct sockaddr *) &sa, sizeof(sa)) < 0 || listen(srv.sockfd, WEB_BACKLOG) < 0)
 	{
 		LOG("[web] bind/listen error on port %d (%d)", port, errno);
-		web_close(srv.sockfd);
-		srv.sockfd = -1;
+		listener_close();
 		return 0;
 	}
+
+	srv.sock_port = port;
+	return 1;
+}
+
+int web_server_start(int port, web_handler_t handler, void* usr_data)
+{
+	int ok;
+
+	if (srv.running || port <= 0 || port > 0xFFFF)
+		return 0;
+
+	if (!listener_open(port))
+		return 0;
 
 	srv.handler = handler;
 	srv.usr_data = usr_data;
@@ -1257,8 +1294,7 @@ int web_server_start(int port, web_handler_t handler, void* usr_data)
 		workers_stop();
 #endif
 		LOG("[web] thread error");
-		web_close(srv.sockfd);
-		srv.sockfd = -1;
+		listener_release();
 		return 0;
 	}
 
@@ -1277,8 +1313,7 @@ void web_server_stop(void)
 	workers_stop();
 #endif
 
-	web_close(srv.sockfd);
-	srv.sockfd = -1;
+	listener_release();
 
 	LOG("[web] server stopped");
 }
