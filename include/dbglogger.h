@@ -29,6 +29,8 @@
 #ifndef LIBDEBUGLOG_H
 #define LIBDEBUGLOG_H
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -46,21 +48,6 @@ typedef enum {
     TTY_LOGGER
 } LOGGER_MODES;
 
-typedef struct {
-	char method;
-	char *resource;
-} dWebRequest_t;
-
-typedef struct {
-	char type[8];
-	char *data;
-	int64_t size;
-} dWebResponse_t;
-
-/*
-	int webReq_GetHandler(dWebRequest_t* request, dWebResponse_t* response, void* usr_data);
-*/
-typedef int (*dWebReqHandler_t)(dWebRequest_t*, dWebResponse_t*, void*);
 
 
 int dbglogger_init(void);
@@ -94,12 +81,7 @@ char* dbg_base64_encode(const unsigned char *data, int data_len);
 // base64 data decoding method
 unsigned char * dbg_base64_decode(const char *src, size_t *out_len);
 
-// web server methods
-int dbg_webserver_start(int port, dWebReqHandler_t req, void* usr_data);
-void dbg_webserver_stop();
-
-// a simple http server handler that serves the system '/' root folder
-int dbg_simpleWebServerHandler(dWebRequest_t* req, dWebResponse_t* res, void* data);
+// web server: see dbglogger_web.h
 
 #ifdef __cplusplus
 }

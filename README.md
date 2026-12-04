@@ -138,3 +138,39 @@ A helper method to encode a binary file in Base64 and send it thru the initializ
 ```C
 int dbglogger_b64encode(const char* filename);
 ```
+
+## Web server
+
+[`include/dbglogger_web.h`](include/dbglogger_web.h) is a small embedded HTTP/1.0
+server (GET, HEAD and POST), built from [`source/webserver.c`](source/webserver.c) for every
+platform: PS3, PS4, PS Vita, PSP, PS2 and Dreamcast. It also compiles on Linux
+and macOS (with `-lpthread`), to test it on a computer.
+
+```C
+#include <dbglogger_web.h>
+
+web_server_start(8080, web_simple_handler, NULL);  // browse the file system
+// ... wait for the user ...
+web_server_stop();
+```
+
+A handler gets the URL-decoded path and answers with a file path, or with a
+buffer in memory and its size; `web_printf()` and `web_html_escape()` help it
+build HTML pages. See the header for the details.
+
+For a POST, the handler reads the body while it runs: `web_body_read()` /
+`web_body_read_all()` for the raw body, `web_form_value()` for form fields, and
+`web_multipart_next()` / `web_multipart_read()` / `web_multipart_save()` for
+`multipart/form-data` uploads, which stream to disk without holding the file
+in memory:
+
+```C
+web_part_t part;
+
+while (web_multipart_next(req, &part) == 1)
+    if (part.filename[0])
+        web_multipart_save(req, path_for(part.filename));   // the app picks the path
+```
+
+`include/web_port.h` holds the per-platform settings (threads, `poll` or
+`select`, worker threads, how folders are detected, the devices listed at `/`).

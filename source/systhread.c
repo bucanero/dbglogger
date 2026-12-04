@@ -11,6 +11,11 @@
 #include <sched.h>
 #endif
 
+#ifdef _arch_dreamcast
+// KOS has it, but newlib's <sched.h> only declares it with _POSIX_PRIORITY_SCHEDULING
+int sched_yield(void);
+#endif
+
 #include "systhread.h"
 
 struct _sys_thread_data {

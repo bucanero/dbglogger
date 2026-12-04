@@ -80,7 +80,7 @@ $(BUILD):
 
 install: $(BUILD)
 	@echo Copying...
-	@cp  -frv include/dbglogger.h $(PORTLIBS)/include
+	@cp  -frv include/dbglogger.h include/dbglogger_web.h $(PORTLIBS)/include
 	@cp  -frv $(TARGET).a $(PORTLIBS)/lib
 	@echo Done!
 

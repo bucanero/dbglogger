@@ -8,6 +8,11 @@ AR       = $(PREFIX)-ar
 CFLAGS   = -Wl,-q -Wall -O3 -Wno-unused-variable -Wno-unused-but-set-variable -ffat-lto-objects -flto -D__PS4__ -D__PSVITA__ -D_GNU_SOURCE -Iinclude
 CXXFLAGS = $(CFLAGS) -std=gnu++11 -fno-rtti
 
+# The web server waits on the network, not the CPU: build it small. At -O3 it can
+# push an app's code to within 4 KB of a 64 KB boundary, where vita-elf-create
+# has no room left for its import data ("segment 1 overlaps").
+source/webserver.o: CFLAGS := $(subst -O3,-Os,$(CFLAGS))
+
 .PHONY: all clean
 
 all: $(TARGET)
@@ -21,6 +26,6 @@ clean:
 
 install: $(TARGET)
 	@echo Copying...
-	@cp -frv include/dbglogger.h $(VITASDK)/arm-vita-eabi/include
+	@cp -frv include/dbglogger.h include/dbglogger_web.h $(VITASDK)/arm-vita-eabi/include
 	@cp -frv $(TARGET) $(VITASDK)/arm-vita-eabi/lib/libdbglogger.a
 	@echo lib installed!
