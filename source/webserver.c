@@ -2,8 +2,7 @@
 *   dbglogger web server - a small embedded HTTP/1.0 server (GET, HEAD and POST)
 *
 *   A rewrite of dbglogger's first server (http://beej.us/guide/bgnet/ simple
-*   server), with the API in dbglogger_web.h; dbglogger.h's dbg_webserver_*
-*   functions are at the end of this file.
+*   server), with the API in dbglogger_web.h.
 *   One listener thread accepts connections and hands them to WEB_WORKERS
 *   worker threads through a queue (see web_port.h for the platform settings).
 */
@@ -1569,66 +1568,4 @@ int web_simple_handler(web_request_t* req, web_response_t* res, void* usr_data)
 	free(base);
 
 	return list_finish(&sb, res);
-}
-
-// ---------------------------------------------------------------------------
-// dbglogger.h's older API (dbg_webserver_*), on top of this server
-// ---------------------------------------------------------------------------
-static dWebReqHandler_t dbg_handler = NULL;
-static void* dbg_usr_data = NULL;
-
-// The older handlers only know GET and HEAD: a POST gets a 404, as the older
-// server sent a 501 without calling them
-static int dbg_handler_wrap(web_request_t* req, web_response_t* res, void* usr_data)
-{
-	dWebRequest_t dreq = { .method = req->method, .resource = req->resource };
-	dWebResponse_t dres;
-	int ret;
-
-	if (req->method == WEB_METHOD_POST || !dbg_handler)
-		return 0;
-
-	memset(&dres, 0, sizeof(dres));
-	ret = dbg_handler(&dreq, &dres, dbg_usr_data);
-
-	memcpy(res->type, dres.type, sizeof(res->type));
-	res->data = dres.data;
-	res->size = dres.size;
-
-	return ret;
-}
-
-int dbg_webserver_start(int port, dWebReqHandler_t req, void* usr_data)
-{
-	if (web_server_running())
-		return 0;
-
-	dbg_handler = req;
-	dbg_usr_data = usr_data;
-
-	return web_server_start(port, dbg_handler_wrap, NULL);
-}
-
-void dbg_webserver_stop(void)
-{
-	web_server_stop();
-}
-
-int dbg_simpleWebServerHandler(dWebRequest_t* req, dWebResponse_t* res, void* data)
-{
-	web_request_t wreq;
-	web_response_t wres;
-	int ret;
-
-	memset(&wreq, 0, sizeof(wreq));
-	wreq.method = req->method;
-	wreq.resource = req->resource;
-
-	ret = web_simple_handler(&wreq, &wres, data);
-
-	memcpy(res->type, wres.type, sizeof(res->type));
-	res->data = wres.data;
-	res->size = wres.size;
-
-	return ret;
 }

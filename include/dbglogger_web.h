@@ -2,10 +2,8 @@
 *   dbglogger web server - a small embedded HTTP/1.0 server (GET, HEAD and POST)
 *
 *   Built from source/webserver.c for every platform (PS3, PS4, Vita, PSP, PS2 and
-*   Dreamcast). The dbg_webserver_* functions in dbglogger.h are kept for
-*   existing apps, on top of this server. The request/response structures keep
-*   the same layout as dWebRequest_t/dWebResponse_t, so moving an app over is a
-*   rename:
+*   Dreamcast). It replaces dbglogger.h's older dbg_webserver_* API, which is
+*   gone; moving an app over is a rename:
 *
 *     dWebRequest_t              -> web_request_t
 *     dWebResponse_t             -> web_response_t
@@ -13,9 +11,6 @@
 *     dbg_webserver_start()      -> web_server_start()
 *     dbg_webserver_stop()       -> web_server_stop()
 *     dbg_simpleWebServerHandler -> web_simple_handler
-*
-*   The names are different on purpose, so both APIs can live side by side
-*   while the apps move over.
 */
 
 #ifndef _DBGLOGGER_WEB_H_
