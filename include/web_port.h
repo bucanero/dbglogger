@@ -95,6 +95,14 @@ static const char* web_vita_devices[] = {
 	"gro0:", "grw0:", "imc0:", "os0:", "pd0:", "sa0:", "sd0:", "tm0:",
 	"ud0:", "uma0:", "ur0:", "ux0:", "vd0:", "vs0:", "xmc0:", "host0:", NULL };
 #define WEB_DEFAULT_DEVICES  web_vita_devices
+// a device is there if stat() works on it ("ux0:"), as the first Vita server did
+#include <sys/stat.h>
+static inline int web_vita_device_ok(const char* dev)
+{
+	struct stat st;
+	return (stat(dev, &st) == 0);
+}
+#define WEB_DEVICE_OK(dev)   web_vita_device_ok(dev)
 // no d_type: the entry has its SceIoStat
 #define WEB_DIRENT_DIR(d)    (SCE_S_ISDIR((d)->d_stat.st_mode) ? 1 : 0)
 
