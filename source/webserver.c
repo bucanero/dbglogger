@@ -1414,25 +1414,39 @@ static int list_finish(strbuf_t* sb, web_response_t* res)
 	return 1;
 }
 
-// "/" with root devices: one folder per device that can be opened
+// is root device "mc0:" (or mount point "/cd") there?
+static int device_ok(const char* device)
+{
+#ifdef WEB_DEVICE_OK
+	return WEB_DEVICE_OK(device);
+#else
+	char *path;
+	DIR *dir;
+
+	if (asprintf(&path, "%s/", device) < 0)
+		return 0;
+
+	dir = opendir(path);
+	free(path);
+	if (!dir)
+		return 0;
+
+	closedir(dir);
+	return 1;
+#endif
+}
+
+// "/" with root devices: one folder per device that is there
 static int list_devices(const char** devices, web_response_t* res)
 {
 	strbuf_t sb = {0};
-	char *path;
-	DIR *dir;
 
 	list_header(&sb, "/");
 	for (int i = 0; devices[i]; i++)
 	{
-		if (asprintf(&path, "%s/", devices[i]) < 0)
+		if (!device_ok(devices[i]))
 			continue;
 
-		dir = opendir(path);
-		free(path);
-		if (!dir)
-			continue;
-
-		closedir(dir);
 		// an absolute mount point ("/cd") is linked as "/cd/", a device ("mc0:") as "/mc0:/"
 		list_item(&sb, "/", devices[i] + (devices[i][0] == '/'), 1);
 	}
@@ -1450,18 +1464,20 @@ static int has_parent_ref(const char* path)
 	return 0;
 }
 
-// "/cd/APOLLO/" is inside mount point "/cd"; "/cdrom/" isn't
-static int under_mount_point(const char** devices, const char* path)
+// the root device a request is under: "/cd/APOLLO/" is inside mount point "/cd"
+// ("/cdrom/" isn't), and "/mc0:/APOLLO/" is on device "mc0:"
+static const char* request_device(const char** devices, const char* resource)
 {
 	for (int i = 0; devices[i]; i++)
 	{
+		const char* path = resource + (devices[i][0] != '/');
 		size_t len = strlen(devices[i]);
 
 		if (strncmp(path, devices[i], len) == 0 && (path[len] == 0 || path[len] == '/'))
-			return 1;
+			return devices[i];
 	}
 
-	return 0;
+	return NULL;
 }
 
 int web_simple_handler(web_request_t* req, web_response_t* res, void* usr_data)
@@ -1479,13 +1495,20 @@ int web_simple_handler(web_request_t* req, web_response_t* res, void* usr_data)
 
 	if (devices)
 	{
+		const char* device;
+
 		if (strcmp(req->resource, "/") == 0)
 			return list_devices(devices, res);
 
+		// only paths on a root device that is there: reading a missing one
+		// (ef0: on a PSP that isn't a Go) can crash
+		if ((device = request_device(devices, req->resource)) == NULL || !device_ok(device))
+			return 0;
+
 		if (devices[0][0] == '/')
 		{
-			// absolute mount points ("/cd", "/sd"): only paths inside one of them
-			if (!under_mount_point(devices, req->resource) || has_parent_ref(req->resource) || (path = strdup(req->resource)) == NULL)
+			// absolute mount points ("/cd", "/sd"): no ".." out of them
+			if (has_parent_ref(req->resource) || (path = strdup(req->resource)) == NULL)
 				return 0;
 		}
 		// "/mc0:/APOLLO/" is "mc0:/APOLLO/", and a device root keeps its slash: "/mc0:" is "mc0:/"
