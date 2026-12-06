@@ -6,6 +6,7 @@
 *     WEB_STACK_SIZE       thread stack size in bytes (0 = system default)
 *     WEB_HAVE_POLL        1 if poll() works on sockets, else select() is used
 *     WEB_DEFAULT_DEVICES  devices listed at "/" by web_simple_handler (NULL = use opendir("/"))
+*     WEB_DEVICE_OK(dev)   optional: 1 if a root device is there (default: opendir() works on it)
 *     WEB_CLIENT_SNDBUF    send buffer size for each client socket (0 = system default)
 *     WEB_DIRENT_DIR(d)    1 if the directory entry is a folder, 0 if not, -1 if the
 *                          entry doesn't say (the server then calls stat())
@@ -68,6 +69,19 @@ static const char* web_ps2_devices[] = { "mc0:", "mc1:", "mass:", NULL };
 #define WEB_CLIENT_SNDBUF    0
 static const char* web_psp_devices[] = { "ms0:", "ef0:", NULL };
 #define WEB_DEFAULT_DEVICES  web_psp_devices
+// opendir("ef0:/") can succeed on models without internal storage (every PSP
+// but the Go), and reading that folder then crashes: ask the device itself
+#include <string.h>
+#include <pspiofilemgr.h>
+static inline int web_psp_device_ok(const char* dev)
+{
+	SceDevInf inf;
+	SceDevctlCmd cmd = { .dev_inf = &inf };
+
+	memset(&inf, 0, sizeof(SceDevInf));
+	return (sceIoDevctl(dev, SCE_PR_GETDEV, &cmd, sizeof(SceDevctlCmd), NULL, 0) >= 0);
+}
+#define WEB_DEVICE_OK(dev)   web_psp_device_ok(dev)
 // d_type isn't filled in by every file system: ask stat() (sceIoGetstat)
 #define WEB_DIRENT_DIR(d)    (-1)
 
@@ -81,6 +95,14 @@ static const char* web_vita_devices[] = {
 	"gro0:", "grw0:", "imc0:", "os0:", "pd0:", "sa0:", "sd0:", "tm0:",
 	"ud0:", "uma0:", "ur0:", "ux0:", "vd0:", "vs0:", "xmc0:", "host0:", NULL };
 #define WEB_DEFAULT_DEVICES  web_vita_devices
+// a device is there if stat() works on it ("ux0:"), as the first Vita server did
+#include <sys/stat.h>
+static inline int web_vita_device_ok(const char* dev)
+{
+	struct stat st;
+	return (stat(dev, &st) == 0);
+}
+#define WEB_DEVICE_OK(dev)   web_vita_device_ok(dev)
 // no d_type: the entry has its SceIoStat
 #define WEB_DIRENT_DIR(d)    (SCE_S_ISDIR((d)->d_stat.st_mode) ? 1 : 0)
 
