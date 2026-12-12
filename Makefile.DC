@@ -1,11 +1,11 @@
 TARGET = dc-libdbglogger.a
-OBJS = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o
+OBJS = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o source/lan_discovery.o
 KOS_CFLAGS += -Iinclude -D__PS4__ -D_GNU_SOURCE
 
 include ${KOS_PORTS}/scripts/lib.mk
 
 install: defaultall
 	@echo Copying...
-	@cp -frv include/dbglogger.h include/dbglogger_web.h $(KOS_PORTS)/include
+	@cp -frv include/dbglogger.h include/dbglogger_web.h include/lan_discovery.h $(KOS_PORTS)/include
 	@cp -frv $(TARGET) $(KOS_PORTS)/lib/libdbglogger.a
 	@echo lib installed!

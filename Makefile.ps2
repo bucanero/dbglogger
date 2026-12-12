@@ -1,5 +1,5 @@
 TARGET    = ps2-libdbglogger.a
-OBJS      = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o
+OBJS      = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o source/lan_discovery.o
 
 PREFIX   = $(PS2DEV)/ee/bin/mips64r5900el-ps2-elf
 CC       = $(PREFIX)-gcc
@@ -21,6 +21,6 @@ clean:
 
 install: $(TARGET)
 	@echo Copying...
-	@cp -frv include/dbglogger.h include/dbglogger_web.h $(PS2SDK)/ports/include
+	@cp -frv include/dbglogger.h include/dbglogger_web.h include/lan_discovery.h $(PS2SDK)/ports/include
 	@cp -frv $(TARGET) $(PS2SDK)/ports/lib/libdbglogger.a
 	@echo lib installed!

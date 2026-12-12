@@ -1,5 +1,5 @@
 TARGET    = vita-libdbglogger.a
-OBJS      = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o
+OBJS      = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o source/lan_discovery.o
 
 PREFIX   = $(VITASDK)/bin/arm-vita-eabi
 CC       = $(PREFIX)-gcc
@@ -26,6 +26,6 @@ clean:
 
 install: $(TARGET)
 	@echo Copying...
-	@cp -frv include/dbglogger.h include/dbglogger_web.h $(VITASDK)/arm-vita-eabi/include
+	@cp -frv include/dbglogger.h include/dbglogger_web.h include/lan_discovery.h $(VITASDK)/arm-vita-eabi/include
 	@cp -frv $(TARGET) $(VITASDK)/arm-vita-eabi/lib/libdbglogger.a
 	@echo lib installed!
