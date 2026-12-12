@@ -30,6 +30,10 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // Defaults, until lan_disc_setup() sets others
 #define LAN_DISC_DEFAULT_PORT       18195   // next to the UDP logger's 18194
 #define LAN_DISC_DEFAULT_PROBE_TAG  "DBGLOGGER? 1 "
@@ -60,8 +64,9 @@ int lan_disc_port(void);
  * Host side: answer other systems' probes. open() binds the discovery port and
  * returns the socket, or -1. poll() waits up to timeout_ms for one datagram
  * and answers it if it's a probe; it returns 1 if a reply was sent, 0 if not
- * (timeout, or a datagram that isn't a probe), or -1 on error. Call it in a
- * loop (e.g. on a thread) while hosting.
+ * (timeout, or a datagram that isn't a probe), or -1 on error (waiting,
+ * receiving, or sending the reply). Call it in a loop (e.g. on a thread) while
+ * hosting.
  */
 int lan_disc_responder_open(void);
 int lan_disc_responder_poll(int fd, const char* info, int timeout_ms);
@@ -79,10 +84,15 @@ int lan_disc_search(const char* info, const char* my_ip, const char* netmask,
 
 // Client side: 1 if a TCP connection to ip:port succeeds within timeout_ms (a
 // host that answered discovery may still not serve: stopped since, another
-// program, a firewall). Only waits up to timeout_ms, on every platform.
+// program, a firewall). Only waits up to timeout_ms, on every platform, and
+// not at all when the connection fails at once (no route, refused).
 int lan_disc_tcp_check(const char* ip, int port, int timeout_ms);
 
 // Copies the value of `key` ("plat", "port", ...) from an info string. Returns 1 if found.
 int lan_disc_get_field(const char* info, const char* key, char* out, size_t len);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* _DBGLOGGER_LAN_DISCOVERY_H_ */

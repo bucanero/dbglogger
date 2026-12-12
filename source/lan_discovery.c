@@ -17,6 +17,7 @@
 
 #if defined(__PPU__)
 #  include <net/socket.h>       // SO_NBIO: PSL1GHT's fcntl() doesn't handle sockets
+#  include <net/net.h>          // net_errno
 #else
 #  include <fcntl.h>
 #endif
@@ -151,6 +152,21 @@ static int get_field(const char* msg, const char* key, char* out, size_t len)
 	return 0;
 }
 
+// After a non-blocking connect() fails: is the connection still being made?
+// Any other error is final. errno 0 means a stack that doesn't report one:
+// wait, and let SO_ERROR tell.
+static int connect_pending(void)
+{
+#if defined(__PPU__)
+	// PSL1GHT reports socket errors in net_errno, with its own codes
+	int e = net_errno;
+
+	if (e == NET_EINPROGRESS || e == NET_EALREADY || e == NET_EWOULDBLOCK)
+		return 1;
+#endif
+	return (errno == 0 || errno == EINPROGRESS || errno == EALREADY || errno == EWOULDBLOCK || errno == EAGAIN);
+}
+
 int lan_disc_tcp_check(const char* ip, int port, int timeout_ms)
 {
 	struct sockaddr_in sa;
@@ -170,9 +186,13 @@ int lan_disc_tcp_check(const char* ip, int port, int timeout_ms)
 #endif
 
 	make_addr(&sa, addr, (unsigned short) port);
+	errno = 0;
 	if (connect(fd, (struct sockaddr*)&sa, sizeof(sa)) == 0)
 		ok = 1;
-	else if (wait_fd(fd, timeout_ms, 1) > 0)
+	// failed at once (no route, refused, ...): don't wait. Some stacks then
+	// report the socket writable with no error in SO_ERROR (Linux, for
+	// 255.255.255.255), which would read as connected.
+	else if (connect_pending() && wait_fd(fd, timeout_ms, 1) > 0)
 	{
 		int err = -1;
 		socklen_t len = sizeof(err);
@@ -265,8 +285,12 @@ int lan_disc_search(const char* info, const char* my_ip, const char* netmask,
 	if (fd < 0)
 		return -1;
 
-	// KOS has no SO_BROADCAST (and lets broadcasts through anyway)
+	// KOS doesn't have SO_BROADCAST everywhere (and lets broadcasts through anyway)
+#ifdef SO_BROADCAST
 	setsockopt(fd, SOL_SOCKET, SO_BROADCAST, (const char*)&on, sizeof(on));
+#else
+	(void) on;
+#endif
 
 	// any free port: hosts answer to the port the probe came from
 	make_addr(&sa, 0 /* INADDR_ANY */, 0);
@@ -327,7 +351,11 @@ int lan_disc_responder_open(void)
 	if (fd < 0)
 		return -1;
 
+#ifdef SO_REUSEADDR
 	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, (const char*)&on, sizeof(on));
+#else
+	(void) on;
+#endif
 	make_addr(&sa, 0 /* INADDR_ANY */, (unsigned short) disc_port);
 	if (bind(fd, (struct sockaddr*)&sa, sizeof(sa)) < 0)
 	{
@@ -353,7 +381,9 @@ int lan_disc_responder_poll(int fd, const char* info, int timeout_ms)
 		return n;
 
 	n = recv_from(fd, msg, sizeof(msg) - 1, &from);
-	if (n <= 0)
+	if (n < 0)
+		return -1;
+	if (n == 0)
 		return 0;
 
 	msg[n] = 0;
@@ -364,7 +394,8 @@ int lan_disc_responder_poll(int fd, const char* info, int timeout_ms)
 	len = snprintf(reply, sizeof(reply), "%sid=%s %s", reply_tag, id, info);
 	if (len >= (int) sizeof(reply))
 		len = sizeof(reply) - 1;
-	return (sendto(fd, reply, len, 0, (const struct sockaddr*)&from, sizeof(from)) == len);
+	// a failed or partial send is an error too
+	return (sendto(fd, reply, len, 0, (const struct sockaddr*)&from, sizeof(from)) == len) ? 1 : -1;
 }
 
 void lan_disc_responder_close(int fd)
