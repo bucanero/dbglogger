@@ -174,3 +174,34 @@ while (web_multipart_next(req, &part) == 1)
 
 `include/web_port.h` holds the per-platform settings (threads, `poll` or
 `select`, worker threads, how folders are detected, the devices listed at `/`).
+
+## LAN discovery
+
+[`include/lan_discovery.h`](include/lan_discovery.h) finds other systems
+running the same app on the LAN, with a UDP broadcast probe and a responder,
+built from [`source/lan_discovery.c`](source/lan_discovery.c) for every
+platform.
+
+Each app picks its own discovery port and message tags with
+`lan_disc_setup()`, so it only sees its own hosts. Without it, the defaults
+are UDP port 18195 and the tags `DBGLOGGER? 1 ` / `DBGLOGGER! 1 `.
+
+```C
+#include <lan_discovery.h>
+
+lan_disc_setup(8099, "MYAPP? 1 ", "MYAPP! 1 ");   // or 0, NULL, NULL for the defaults
+
+// host: answer probes while sharing (e.g. on a thread)
+int fd = lan_disc_responder_open();
+while (hosting)
+    lan_disc_responder_poll(fd, "plat=PS3 port=8080 name=My PS3", 250);
+lan_disc_responder_close(fd);
+
+// client: probe for 3 seconds, a round every second
+lan_disc_host_t hosts[8];
+int n = lan_disc_search("plat=PSP", my_ip, netmask, 3000, 1000, hosts, 8);
+```
+
+The header describes the protocol (the probe and reply messages, and the
+key=value info fields). `lan_disc_tcp_check()` tests that a host's port takes
+connections, with a timeout that holds on every platform.

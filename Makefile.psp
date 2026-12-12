@@ -1,5 +1,5 @@
 TARGET_LIB = psp-libdbglogger.a
-OBJS      = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o
+OBJS      = source/dbglogger.o source/screenshot.o source/systhread.o source/webserver.o source/lan_discovery.o
 
 INCDIR = include
 CFLAGS = -O2 -Wall -D__PS4__ -D__PSP__ -D_GNU_SOURCE
@@ -14,6 +14,6 @@ include $(PSPSDK)/lib/build.mak
 
 install: $(TARGET_LIB)
 	@echo Copying...
-	@cp -frv include/dbglogger.h include/dbglogger_web.h $(PSPDEV)/psp/include
+	@cp -frv include/dbglogger.h include/dbglogger_web.h include/lan_discovery.h $(PSPDEV)/psp/include
 	@cp -frv $(TARGET_LIB) $(PSPDEV)/psp/lib/libdbglogger.a
 	@echo lib installed!
