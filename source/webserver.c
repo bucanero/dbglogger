@@ -1185,7 +1185,10 @@ static void* listener_thread(void* arg)
 		}
 
 #if WEB_WORKERS > 0
-		if (!queue_push(fd))
+		// no workers (their threads couldn't be created): serve it here
+		if (srv.workers_started == 0)
+			client_process(fd);
+		else if (!queue_push(fd))
 		{
 			send_error(fd, 503, WEB_METHOD_GET);
 			web_close(fd);
@@ -1281,7 +1284,13 @@ int web_server_start(int port, web_handler_t handler, void* usr_data)
 		if (!web_thread_create(&srv.workers[srv.workers_started], worker_thread, NULL))
 			break;
 
-	ok = (srv.workers_started > 0) && web_thread_create(&srv.listener, listener_thread, NULL);
+	// Threads take memory the system may not have (on PSP, what the app's
+	// heap leaves): with fewer workers the server still runs, and with none
+	// the listener serves one request at a time, as WEB_WORKERS 0 does.
+	if (srv.workers_started < WEB_WORKERS)
+		LOG("[web] %d of %d worker threads started", srv.workers_started, WEB_WORKERS);
+
+	ok = web_thread_create(&srv.listener, listener_thread, NULL);
 #else
 	ok = web_thread_create(&srv.listener, listener_thread, NULL);
 #endif
