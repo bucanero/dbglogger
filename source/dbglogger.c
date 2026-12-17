@@ -37,6 +37,7 @@
 #include <time.h>
 
 #include "dbglogger.h"
+#include "systhread.h"
 
 typedef enum {
     ENCODE_BASE64,
@@ -295,13 +296,24 @@ static int logFileInit(const char* file_path, unsigned short overwrite) {
     return(loggerMode);
 }
 
+// File mode opens, appends and closes the file for each line: lines logged
+// from two threads at once could overwrite each other (both appending at the
+// same end), so the appends take turns. Created once, when file mode starts.
+static void* fileLock = NULL;
+
 static void fileLog(const char* str) {
-    FILE *fp = fopen(logFile, "a");
-    
-    if (fp) {
+    FILE *fp;
+
+    if (fileLock)
+        sys_thread_mutex_lock(fileLock);
+
+    if ((fp = fopen(logFile, "a")) != NULL) {
         fputs(str, fp);
         fclose(fp);
     }
+
+    if (fileLock)
+        sys_thread_mutex_unlock(fileLock);
 }
 
 void dbglogger_printf(const char* fmt, ...) {
@@ -366,6 +378,10 @@ int dbglogger_init_mode(const unsigned char log_mode, const char* dest, const un
             break;
 
         case FILE_LOGGER:
+            if (!fileLock && (fileLock = sys_thread_mutex_alloc(1)) != NULL && sys_thread_mutex_create(fileLock) != 0) {
+                sys_thread_mutex_free(fileLock);
+                fileLock = NULL;
+            }
             if (logFileInit(dest, port))
                 dbglogger_log("----- File (%s) debug logger initialized -----", dest);
             break;

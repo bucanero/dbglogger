@@ -61,9 +61,11 @@ static const char* web_ps2_devices[] = { "mc0:", "mc1:", "mass:", NULL };
 #define WEB_DIRENT_DIR(d)    (-1)
 
 #elif defined(__PSP__)
-// pspsdk: no poll(), but select() works on sockets. The listener serves the
-// requests itself, as dbglogger's first PSP server did.
-#define WEB_WORKERS          0
+// pspsdk: no poll(), but select() works on sockets. Thread stacks come from
+// the memory the app's heap leaves (512 KB by default: see
+// PSP_HEAP_THRESHOLD_SIZE_KB). If the workers can't be created there, the
+// listener serves the requests itself, as dbglogger's first PSP server did.
+#define WEB_WORKERS          2
 #define WEB_STACK_SIZE       (64*1024)
 #define WEB_HAVE_POLL        0
 #define WEB_CLIENT_SNDBUF    0
